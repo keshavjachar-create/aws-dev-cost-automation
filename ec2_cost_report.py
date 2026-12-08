@@ -5,15 +5,18 @@ import csv
 # Connect to AWS
 ec2 = boto3.client("ec2", region_name="us-east-1")
 
-# Hourly prices in USD (reference estimates)
+# Reference hourly prices in USD
+# These are illustrative estimates, not verified live prices.
 prices = {
     "t2.micro": 0.0116,
     "t3.micro": 0.0104,
     "t3.small": 0.0209
 }
 
-# Get running EC2 instances
-response = ec2.describe_instances(
+# Get running EC2 instances, including all result pages
+paginator = ec2.get_paginator("describe_instances")
+
+pages = paginator.paginate(
     Filters=[
         {"Name": "instance-state-name", "Values": ["running"]}
     ]
@@ -21,53 +24,65 @@ response = ec2.describe_instances(
 
 total = 0
 count = 0
+priced_count = 0
 
-# Create CSV file
-file = open("ec2_cost_report.csv", "w", newline="")
-writer = csv.writer(file)
+# Create CSV report
+with open("ec2_cost_report.csv", "w", newline="") as file:
+    writer = csv.writer(file)
 
-writer.writerow(["Instance ID", "Name", "Type", "Monthly Cost"])
+    writer.writerow([
+        "Instance ID",
+        "Name",
+        "Type",
+        "Monthly Cost USD",
+        "Price Status"
+    ])
 
-# Check each instance
-for reservation in response["Reservations"]:
-    for instance in reservation["Instances"]:
+    # Check every page of AWS results
+    for page in pages:
+        for reservation in page["Reservations"]:
+            for instance in reservation["Instances"]:
 
-        tags = {}
+                tags = {}
 
-        for tag in instance.get("Tags", []):
-            tags[tag["Key"]] = tag["Value"]
+                for tag in instance.get("Tags", []):
+                    tags[tag["Key"]] = tag["Value"]
 
-        # Select Dev instances
-        if tags.get("Environment") == "Dev":
+                # Select Dev instances
+                if tags.get("Environment") == "Dev":
 
-            instance_id = instance["InstanceId"]
-            name = tags.get("Name", "N/A")
-            instance_type = instance["InstanceType"]
+                    instance_id = instance["InstanceId"]
+                    name = tags.get("Name", "N/A")
+                    instance_type = instance["InstanceType"]
 
-            # Calculate cost
-            if instance_type in prices:
-                cost = prices[instance_type] * 730
-                total = total + cost
+                    count = count + 1
 
-                print(instance_id, name, instance_type, round(cost, 2))
+                    # Calculate cost if price is available
+                    if instance_type in prices:
+                        cost = prices[instance_type] * 730
+                        cost = round(cost, 2)
 
-                writer.writerow([
-                    instance_id,
-                    name,
-                    instance_type,
-                    round(cost, 2)
-                ])
+                        total = total + cost
+                        priced_count = priced_count + 1
+                        status = "Estimated"
 
-            else:
-                print("Price unavailable:", instance_type)
+                    else:
+                        cost = "N/A"
+                        status = "Price unavailable"
 
-            count = count + 1
+                    print(instance_id, name, instance_type, cost)
 
-# Close CSV file
-file.close()
+                    writer.writerow([
+                        instance_id,
+                        name,
+                        instance_type,
+                        cost,
+                        status
+                    ])
 
 # Final summary
 print("\n===== DEV COST SUMMARY =====")
 print("Total Dev Instances:", count)
+print("Instances with price estimates:", priced_count)
 print("Estimated Monthly Cost: $", round(total, 2))
-print("CSV report generated!")
+print("CSV report generated successfully!")
