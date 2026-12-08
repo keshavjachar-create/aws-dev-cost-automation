@@ -6,11 +6,11 @@
 
 
 
-This project automates the process of identifying running Amazon EC2 instances in an AWS account, filtering instances using the `Environment=Dev` tag, and estimating their monthly compute cost.
+This project automates the identification of running Amazon EC2 instances in an AWS account, filters instances using the `Environment=Dev` tag, and generates an estimated monthly compute cost report.
 
 
 
-The script is developed using Python 3 and the Boto3 AWS SDK.
+The solution is developed using Python 3 and the Boto3 AWS SDK.
 
 
 
@@ -22,9 +22,13 @@ The script is developed using Python 3 and the Boto3 AWS SDK.
 
 \- Retrieve running EC2 instances.
 
+\- Retrieve all result pages using AWS pagination.
+
 \- Filter instances tagged with `Environment=Dev`.
 
-\- Estimate monthly EC2 compute costs.
+\- Estimate monthly EC2 compute costs for supported instance types.
+
+\- Identify instances without configured reference prices.
 
 \- Generate a CSV cost report.
 
@@ -34,7 +38,7 @@ The script is developed using Python 3 and the Boto3 AWS SDK.
 
 
 
-\- AWS EC2
+\- Amazon EC2
 
 \- AWS CLI
 
@@ -56,13 +60,17 @@ The script is developed using Python 3 and the Boto3 AWS SDK.
 
 |---|---|
 
-| `ec2\_cost\_report.py` | Main automation script |
+| `ec2\_cost\_report.py` | Main EC2 cost automation script |
 
 | `check\_aws.py` | AWS connection verification |
 
-| `ec2\_cost\_report.csv` | Generated cost report |
+| `requirements.txt` | Python dependencies |
+
+| `.gitignore` | Excludes unnecessary and sensitive files |
 
 | `README.md` | Project documentation |
+
+| `ec2\_cost\_report.csv` | Generated cost report (local output) |
 
 
 
@@ -74,29 +82,57 @@ The script is developed using Python 3 and the Boto3 AWS SDK.
 
 \- AWS CLI installed and configured
 
-\- Valid AWS credentials with permission to describe EC2 instances
+\- Valid AWS credentials
 
-\- Boto3 Python library installed
+\- Permission to describe EC2 instances
+
+\- Boto3 library installed
 
 
 
-Install Boto3:
+Install dependencies:
 
 
 
 ```bash
 
-pip install boto3
+pip install -r requirements.txt
 
 ```
 
 
 
-\## 6. How to Run
+\## 6. AWS Configuration
 
 
 
-Activate the Python virtual environment and run:
+The current project configuration uses:
+
+
+
+\- AWS Region: `us-east-1`
+
+\- AWS Service: EC2
+
+\- Instance State: Running
+
+\- Environment Tag: `Environment=Dev`
+
+
+
+The AWS account and tag convention must be confirmed with the project mentor before using this script against an official development environment.
+
+
+
+\## 7. How to Run
+
+
+
+Activate the Python virtual environment.
+
+
+
+Run the automation script:
 
 
 
@@ -108,31 +144,51 @@ python ec2\_cost\_report.py
 
 
 
-The script retrieves running EC2 instances and filters them using the `Environment=Dev` tag.
+The script retrieves running EC2 instances, processes all result pages, filters Dev instances, estimates costs where reference prices are available, and generates a CSV report.
 
 
 
-\## 7. Cost Estimation
+\## 8. Cost Estimation Method
 
 
 
-The script estimates monthly compute cost using:
+The script uses the following formula:
 
 
 
-\*\*Monthly Estimated Cost = Hourly Price × 730 Hours\*\*
+\*\*Estimated Monthly Cost = Hourly Reference Price × 730 Hours\*\*
 
 
 
-The estimate uses predefined hourly prices for supported EC2 instance types.
+Currently configured reference prices:
 
 
 
-These are approximate reference estimates, not actual AWS billing amounts. Actual charges may vary based on region, operating system, discounts, storage, data transfer, and other services.
+| Instance Type | Hourly Reference Price (USD) |
+
+|---|---:|
+
+| `t2.micro` | 0.0116 |
+
+| `t3.micro` | 0.0104 |
+
+| `t3.small` | 0.0209 |
 
 
 
-\## 8. Output
+These values are illustrative reference estimates and have not been verified against live AWS pricing for the selected region and instance configuration.
+
+
+
+The estimate is not an actual AWS bill. It excludes storage, data transfer, taxes, applicable discounts, and other charges.
+
+
+
+Unsupported instance types are included in the CSV with `N/A` for the monthly cost and `Price unavailable` as their status.
+
+
+
+\## 9. Output Report
 
 
 
@@ -144,7 +200,7 @@ The script generates:
 
 
 
-The report contains:
+The CSV report contains:
 
 
 
@@ -154,47 +210,119 @@ The report contains:
 
 \- Instance Type
 
-\- Monthly Cost
+\- Monthly Cost USD
+
+\- Price Status
 
 
 
-If no running Dev instances are found, the CSV contains the column headings without instance records.
+The terminal summary displays:
 
 
 
-\## 9. Current Test Result
+\- Total Dev Instances
+
+\- Instances with price estimates
+
+\- Estimated Monthly Cost
 
 
 
-\- AWS connection: Successful
-
-\- Running EC2 instances found: 0
-
-\- Matching Dev instances: 0
-
-\- CSV report generation: Successful
+If no matching running Dev instances are found, the CSV contains only its column headings.
 
 
 
-The test was performed in AWS account `951869163889`, region `us-east-1`.
+\## 10. Test Results
 
 
 
-\## 10. Security Considerations
+The script was executed successfully using the configured AWS credentials.
+
+
+
+| Test | Result |
+
+|---|---|
+
+| AWS connection | Successful |
+
+| EC2 API request | Successful |
+
+| Pagination implementation | Implemented |
+
+| Dev tag filtering | Executed |
+
+| Cost calculation | Executed |
+
+| CSV report generation | Successful |
+
+
+
+Observed test output:
+
+
+
+```text
+
+===== DEV COST SUMMARY =====
+
+Total Dev Instances: 0
+
+Instances with price estimates: 0
+
+Estimated Monthly Cost: $ 0
+
+CSV report generated successfully!
+
+```
+
+
+
+No running EC2 instances matching the configured Dev tag were found during this test.
+
+
+
+Test environment:
+
+\- AWS Account: `951869163889`
+
+\- Region: `us-east-1`
+
+
+
+\## 11. Security Considerations
 
 
 
 \- AWS credentials are configured through the AWS CLI.
 
-\- Credentials and secret keys must not be committed to Git.
+\- AWS credentials and secret keys are not stored in the source code.
 
-\- The script uses read-only EC2 describe operations.
+\- Credentials and local virtual environment files are excluded from Git.
 
-
-
-\## 11. Conclusion
+\- The script uses EC2 describe operations and does not modify AWS resources.
 
 
 
-This project demonstrates basic AWS automation using Python and Boto3. It helps identify running development EC2 instances and generate an estimated monthly compute cost report in CSV format.
+\## 12. Future Improvements
+
+
+
+\- Retrieve verified regional EC2 pricing instead of relying on hardcoded reference values.
+
+\- Support multiple AWS regions.
+
+\- Add additional EC2 instance types.
+
+\- Export reports with timestamps.
+
+\- Integrate actual billing information through AWS Cost Explorer where authorized.
+
+
+
+\## 13. Conclusion
+
+
+
+This project demonstrates AWS automation using Python 3, Boto3, and Git. It identifies running development EC2 instances, filters resources using tags, estimates monthly compute costs for supported instance types, and generates a structured CSV report.
 
