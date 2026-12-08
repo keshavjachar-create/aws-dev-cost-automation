@@ -1,0 +1,6 @@
+venv/
+__pycache__/
+*.pyc
+.env
+.aws/
+ec2_cost_report.csv
